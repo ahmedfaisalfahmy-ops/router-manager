@@ -1,4 +1,4 @@
-const CACHE = "router-manager-v1";
+const CACHE = "router-manager-v2";
 const SHELL = ["./", "./index.html", "./app.css", "./app.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
@@ -22,12 +22,9 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   e.respondWith(
-    caches.match(req).then((hit) => {
-      const net = fetch(req).then((r) => {
-        if (r && r.status === 200) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
-        return r;
-      }).catch(() => hit);
-      return hit || net;
-    })
+    fetch(req).then((r) => {
+      if (r && r.status === 200) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+      return r;
+    }).catch(() => caches.match(req).then((hit) => hit || caches.match("./index.html")))
   );
 });
