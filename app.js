@@ -238,7 +238,7 @@
     $("#netStateSub").textContent = sub;
 
     const phHome = phoneRecord();
-    const phoneSsid = phHome && phHome.fresh && phHome.rec && phHome.rec.ssid ? String(phHome.rec.ssid) : "";
+    const phoneSsid = phHome && phHome.fresh && phHome.hasSsid ? String(phHome.rec.ssid) : "";
     const shownSsid = phoneSsid || S.network.ssid || "";
     $("#netName").textContent = shownSsid || "لم تُحدَّد";
     $("#netEditHint").textContent = phoneSsid ? "من الموبايل · " + fmtDate(phHome.at) : S.network.ssid ? "اضغط للتعديل" : "اضغط لتكتب الاسم";
@@ -1360,10 +1360,13 @@
 
   function phoneRecord() {
     const r = S.phone && S.phone.record;
-    if (!r) return null;
+    if (!r || typeof r !== "object") return null;
+    const hasNum = typeof r.usedGB === "number" && isFinite(r.usedGB);
+    const hasSsid = typeof r.ssid === "string" && r.ssid.trim().length > 0;
+    if (!hasNum && !hasSsid) return null;
     const t = r.at ? new Date(r.at).getTime() : 0;
-    if (!t || !isFinite(t)) return null;
-    return { rec: r, at: t, fresh: Date.now() - t < 7 * 86400000 };
+    const at = t && isFinite(t) ? t : (S.phone.at || Date.now());
+    return { rec: r, at: at, hasNum: hasNum, hasSsid: hasSsid, fresh: Date.now() - at < 7 * 86400000 };
   }
 
   async function fetchPhone(force) {
@@ -1396,7 +1399,7 @@
     const p = S.plan || {};
     const quota = +p.quotaGB || 0;
     const ph = phoneRecord();
-    const fromPhone = !!(ph && ph.fresh && ph.rec && ph.rec.usedGB != null);
+    const fromPhone = !!(ph && ph.fresh && ph.hasNum);
     const used = fromPhone ? +ph.rec.usedGB || 0 : +p.usedGB || 0;
     const day = Math.min(28, Math.max(1, +p.cycleDay || 1));
     const now = new Date();
@@ -1436,7 +1439,9 @@
       h += '<div class="card">' +
         '<div class="sec-head"><div class="sec-ico">' + ICONS.phone + '</div><div class="sec-txt"><b>استهلاك الشهر من الموبايل</b>' +
         '<span class="tag">من الموبايل</span></div><button class="text-btn" type="button" data-sheet="phone">إعدادات</button></div>' +
-        '<div class="big-num"><span dir="ltr">' + num(ph.rec.usedGB, 2) + '</span> <small>GB</small></div>' +
+        (ph.hasNum
+          ? '<div class="big-num"><span dir="ltr">' + num(ph.rec.usedGB, 2) + '</span> <small>GB</small></div>'
+          : '<p class="hint">وصل من الموبايل اسم الشبكة بس، ورقم الاستهلاك لسه ماوصلش. اكتبه في «الباقة» لحد ما يوصل.</p>') +
         '<div class="kv"><span>آخر تحديث</span><b>' + fmtDate(ph.at) + '</b></div>' +
         (ph.rec.ssid ? '<div class="kv"><span>الشبكة وقت الإرسال</span><b class="ar">' + esc(ph.rec.ssid) + '</b></div>' : '') +
         '<p class="hint">الرقم جاي من موبايلك. لو المكروب وقف، ده آخر رقم وصل.</p></div>';
@@ -1512,7 +1517,7 @@
         '<div class="field"><label>معرّف الملف (Gist ID)</label><input id="gId" dir="ltr" placeholder="مثال: 8f3c1b..." value="' + esc(ph.gistId || "") + '"><div class="sub">تلاقيه في آخر لينك الملف بعد gist.github.com/اسمك/</div></div>' +
         '<button class="btn primary block" type="button" id="gSave">حفظ واختبار</button>' +
         (ph.error ? '<p class="hint" style="color:var(--danger)">آخر محاولة: ' + esc(ph.error) + "</p>" : "") +
-        (rec ? '<div class="kv"><span>آخر وصول</span><b>' + fmtDate(ph.at) + '</b></div><div class="kv"><span>الرقم</span><b>' + num(rec.usedGB, 2) + ' GB</b></div>' : "") +
+        (rec && typeof rec.usedGB === "number" ? '<div class="kv"><span>آخر وصول</span><b>' + fmtDate(ph.at) + '</b></div><div class="kv"><span>الرقم</span><b>' + num(rec.usedGB, 2) + ' GB</b></div>' : "") +
         '<div class="section-head"><h2>خطوات المكروب (MacroDroid)</h2></div>' +
         '<ol class="steps">' +
         '<li>من GitHub: Settings ← Developer settings ← Personal access tokens ← Fine-grained tokens ← Generate new token. اختار Gists: Read and write. انسخ التوكن.</li>' +
