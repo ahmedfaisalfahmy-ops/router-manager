@@ -41,6 +41,7 @@
     play: ic('<path d="M8.4 5.6 18 12l-9.6 6.4z"/>'),
     search: ic('<circle cx="11" cy="11" r="6.4"/><path d="M15.8 15.8 20.4 20.4"/>'),
     alert: ic('<path d="M12 4.2 21 19.6H3z"/><path d="M12 9.6v4.2"/><circle cx="12" cy="16.6" r=".9"/>'),
+    data: ic('<path d="M4 19.6V9.4M9.3 19.6V4.4M14.6 19.6v-7.2M19.9 19.6V7.2"/>'),
     globe: ic('<circle cx="12" cy="12" r="8.4"/><path d="M3.6 12h16.8"/><path d="M12 3.6c2.2 2.3 3.3 5.1 3.3 8.4S14.2 18.1 12 20.4c-2.2-2.3-3.3-5.1-3.3-8.4S9.8 5.9 12 3.6z"/>'),
   };
 
@@ -61,6 +62,9 @@
     tests: [],
     schedules: [],
     sec: { at: null, state: null },
+    plan: { quotaGB: 0, cycleDay: 1, usedGB: 0, usedAt: null },
+    phone: { gistId: "", record: null, at: 0, error: "" },
+    session: { bytes: 0, reqs: 0 },
   };
   let S = load();
 
@@ -127,10 +131,11 @@
     devices: ["الأجهزة", "كل اللي سجّلته على شبكتك"],
     speed: ["اختبار السرعة", "قياس حقيقي من جهازك"],
     security: ["فحص الأمان", "اللي المتصفح يقدر يشوفه"],
+    consumption: ["الاستهلاك", "الباقة واستهلاك التطبيق"],
     settings: ["الإعدادات", "شبكتك وتطبيقك"],
     account: ["حسابي", "بياناتك على جهازك"],
   };
-  const SUB_VIEWS = { speed: 1, security: 1 };
+  const SUB_VIEWS = { speed: 1, security: 1, consumption: 1 };
   let current = "home";
 
   function show(view, opts) {
@@ -157,6 +162,7 @@
     if (view === "devices") renderDevices();
     if (view === "speed") renderSpeed();
     if (view === "security") renderSecurity();
+    if (view === "consumption") { renderConsumption(); fetchPhone().then(function () { if (current === "consumption") renderConsumption(); }); }
     if (view === "settings") renderSettings();
     if (view === "account") renderAccount();
   }
@@ -231,8 +237,16 @@
     if (online && c.effectiveType) sub += " · " + c.effectiveType.toUpperCase();
     $("#netStateSub").textContent = sub;
 
-    $("#netName").textContent = S.network.ssid || "لم تُحدَّد";
-    $("#netEditHint").textContent = S.network.ssid ? "اضغط للتعديل" : "اضغط لتكتب الاسم";
+    const phHome = phoneRecord();
+    const phoneSsid = phHome && phHome.fresh && phHome.rec && phHome.rec.ssid ? String(phHome.rec.ssid) : "";
+    const shownSsid = phoneSsid || S.network.ssid || "";
+    $("#netName").textContent = shownSsid || "لم تُحدَّد";
+    $("#netEditHint").textContent = phoneSsid ? "من الموبايل · " + fmtDate(phHome.at) : S.network.ssid ? "اضغط للتعديل" : "اضغط لتكتب الاسم";
+    const cs = $("#consSub");
+    if (cs) {
+      const pi = planInfo();
+      cs.textContent = pi.quota ? num(pi.used, 1) + " من " + num(pi.quota, 0) + " GB · باقي " + pi.daysLeft + " يوم" : "باقة الشهر واستهلاك التطبيق";
+    }
     $("#devCount").textContent = S.devices.length;
 
     const last = S.tests[0];
@@ -824,6 +838,8 @@
     if (name === "routers") return sheetRouters();
     if (name === "wifi") return sheetWifi();
     if (name === "ssid") return sheetSsid();
+    if (name === "phone") return sheetPhone();
+    if (name === "plan") return sheetPlan();
     if (name === "rename") return sheetRename();
     if (name === "password") return sheetPassword();
     if (name === "signal") return sheetSignal();
@@ -1317,6 +1333,219 @@
       toast("الفحص خلص");
     };
   };
+
+
+  /* ================= CONSUMPTION ================= */
+  function fmtBytes(b) {
+    b = b || 0;
+    if (b < 1024) return b + " B";
+    if (b < 1048576) return (b / 1024).toFixed(1) + " KB";
+    if (b < 1073741824) return (b / 1048576).toFixed(1) + " MB";
+    return (b / 1073741824).toFixed(2) + " GB";
+  }
+
+  function sessionUsage() {
+    let bytes = (S.session && S.session.bytes) || 0;
+    let reqs = (S.session && S.session.reqs) || 0;
+    try {
+      const nav = performance.getEntriesByType("navigation")[0];
+      if (nav) { bytes += nav.transferSize || 0; reqs++; }
+      performance.getEntriesByType("resource").forEach(function (e) {
+        bytes += e.transferSize || 0;
+        reqs++;
+      });
+    } catch (e) {}
+    return { bytes: bytes, reqs: reqs };
+  }
+
+  function phoneRecord() {
+    const r = S.phone && S.phone.record;
+    if (!r) return null;
+    const t = r.at ? new Date(r.at).getTime() : 0;
+    if (!t || !isFinite(t)) return null;
+    return { rec: r, at: t, fresh: Date.now() - t < 7 * 86400000 };
+  }
+
+  async function fetchPhone(force) {
+    const id = ((S.phone && S.phone.gistId) || "").trim();
+    if (!id) return;
+    if (!force && S.phone.at && Date.now() - S.phone.at < 60000) return;
+    try {
+      const r = await fetch("https://api.github.com/gists/" + encodeURIComponent(id), {
+        cache: "no-store",
+        headers: { Accept: "application/vnd.github+json" },
+      });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const j = await r.json();
+      const files = j.files || {};
+      const f = files["state.json"] || files[Object.keys(files)[0]];
+      if (!f) throw new Error("مفيش ملف state.json");
+      let content = f.content || "";
+      if (f.truncated && f.raw_url) content = await (await fetch(f.raw_url, { cache: "no-store" })).text();
+      const rec = JSON.parse(content);
+      S.phone.record = rec;
+      S.phone.at = Date.now();
+      S.phone.error = "";
+      save();
+    } catch (e) {
+      S.phone.error = String((e && e.message) || e);
+    }
+  }
+
+  function planInfo() {
+    const p = S.plan || {};
+    const quota = +p.quotaGB || 0;
+    const ph = phoneRecord();
+    const fromPhone = !!(ph && ph.fresh && ph.rec && ph.rec.usedGB != null);
+    const used = fromPhone ? +ph.rec.usedGB || 0 : +p.usedGB || 0;
+    const day = Math.min(28, Math.max(1, +p.cycleDay || 1));
+    const now = new Date();
+    let start = new Date(now.getFullYear(), now.getMonth(), day);
+    if (start > now) start = new Date(now.getFullYear(), now.getMonth() - 1, day);
+    const end = new Date(start.getFullYear(), start.getMonth() + 1, day);
+    const daysTotal = Math.max(1, Math.round((end - start) / 86400000));
+    const daysLeft = Math.max(0, Math.round((end - now) / 86400000));
+    const remain = quota ? Math.max(0, quota - used) : 0;
+    return {
+      quota: quota, used: used, remain: remain,
+      daysTotal: daysTotal, daysLeft: daysLeft,
+      perDay: daysLeft ? remain / daysLeft : remain,
+      pct: quota ? Math.min(100, (used / quota) * 100) : 0,
+      source: fromPhone ? "phone" : used ? "manual" : "none",
+      start: start, end: end,
+    };
+  }
+
+  function renderConsumption() {
+    const body = $("#consBody");
+    if (!body) return;
+    const u = sessionUsage();
+    const p = planInfo();
+    const ph = phoneRecord();
+
+    let h = "";
+
+    h += '<div class="card">' +
+      '<div class="sec-head"><div class="sec-ico">' + ICONS.data + '</div><div class="sec-txt"><b>استهلاك التطبيق في الجلسة</b>' +
+      '<span class="chip muted">التطبيق ده بس</span></div><button class="text-btn" type="button" id="resetSession">تصفير</button></div>' +
+      '<div class="big-num"><span dir="ltr">' + fmtBytes(u.bytes) + '</span> <small>' + u.reqs + ' طلب</small></div>' +
+      '<p class="hint">ده اللي التطبيق نفسه نقله من الشبكة من وقت ما فتحته. مش استهلاك الموبايل كله — المتصفح مش بيقدر يقرا ده.</p>' +
+      '</div>';
+
+    if (ph && ph.fresh) {
+      h += '<div class="card">' +
+        '<div class="sec-head"><div class="sec-ico">' + ICONS.phone + '</div><div class="sec-txt"><b>استهلاك الشهر من الموبايل</b>' +
+        '<span class="tag">من الموبايل</span></div><button class="text-btn" type="button" data-sheet="phone">إعدادات</button></div>' +
+        '<div class="big-num"><span dir="ltr">' + num(ph.rec.usedGB, 2) + '</span> <small>GB</small></div>' +
+        '<div class="kv"><span>آخر تحديث</span><b>' + fmtDate(ph.at) + '</b></div>' +
+        (ph.rec.ssid ? '<div class="kv"><span>الشبكة وقت الإرسال</span><b class="ar">' + esc(ph.rec.ssid) + '</b></div>' : '') +
+        '<p class="hint">الرقم جاي من موبايلك. لو المكروب وقف، ده آخر رقم وصل.</p></div>';
+    } else {
+      h += '<div class="card">' +
+        '<div class="sec-head"><div class="sec-ico">' + ICONS.phone + '</div><div class="sec-txt"><b>استهلاك الشهر</b>' +
+        '<span class="chip muted">لسه مفيش من الموبايل</span></div></div>' +
+        '<p class="hint">مفيش رقم جاي من موبايلك. اربط الموبايل عشان يوصل لوحده، أو اكتب الرقم بإيدك في «الباقة» تحت. ومن غير أي تطبيق: أندرويد ← الإعدادات ← الشبكة ← استهلاك البيانات.</p>' +
+        '<button class="btn soft block" type="button" data-sheet="phone">ربط الموبايل</button></div>';
+    }
+
+    h += '<div class="card">' +
+      '<div class="sec-head"><div class="sec-ico">' + ICONS.clock + '</div><div class="sec-txt"><b>الباقة</b>' +
+      '<span class="chip ' + (p.source === "phone" ? "" : "muted") + '">' + (p.source === "phone" ? "من الموبايل" : p.source === "manual" ? "مكتوبة بإيدك" : "لسه فاضية") + '</span></div>' +
+      '<button class="text-btn" type="button" data-sheet="plan">تعديل</button></div>';
+
+    if (p.quota) {
+      h += '<div class="big-num"><span dir="ltr">' + num(p.used, 2) + '</span> <small>من ' + num(p.quota, 0) + ' GB</small></div>' +
+        '<div class="bar"><i style="width:' + p.pct.toFixed(1) + '%"></i></div>' +
+        '<div class="kv"><span>الباقي</span><b>' + num(p.remain, 2) + ' GB</b></div>' +
+        '<div class="kv"><span>أيام باقية في الشهر</span><b>' + p.daysLeft + ' من ' + p.daysTotal + '</b></div>' +
+        '<div class="kv"><span>الميزانية اليومية</span><b>' + num(p.perDay, 2) + ' GB/يوم</b></div>' +
+        '<p class="hint">الحساب على بداية الشهر اللي كتبتها (' + p.start.getDate() + '/' + (p.start.getMonth() + 1) + '). الأرقام دي من بياناتك، مش مقاسة.</p>';
+    } else {
+      h += '<p class="hint">اكتب سعر الباقة بالجيجا وبداية الشهر، وهنحسبلك الباقي والميزانية اليومية.</p>' +
+        '<button class="btn soft block" type="button" data-sheet="plan">اكتب بيانات الباقة</button>';
+    }
+    h += '</div>';
+
+    h += '<div class="card"><b style="font-size:.9rem">الاستهلاك الحقيقي لكل جهاز</b>' +
+      '<p class="hint">التوزيع الحقيقي على الأجهزة موجود عند الراوتر نفسه، مش في المتصفح.</p>' +
+      routerLinkBtn() +
+      (S.routers[0] ? "" : '<p class="hint">لسه مفيش راوتر محفوظ — اضغط «تعرّف على الراوتر» في الإعدادات.</p>') +
+      '</div>';
+
+    body.innerHTML = h;
+    paintIcons(body);
+    const rs = $("#resetSession");
+    if (rs) rs.onclick = function () { S.session = { bytes: 0, reqs: 0 }; save(); renderConsumption(); toast("اتصفّر للجلسة دي"); };
+  }
+
+  function sheetPlan() {
+    const p = S.plan || {};
+    const ph = phoneRecord();
+    sheetOpen(
+      "بيانات الباقة",
+      '<div class="note-box">الأرقام دي انت اللي بتكتبها. التطبيق مش بيقدر يقرا استهلاك الموبايل من المتصفح.</div>' +
+        '<div class="field"><label>الباقة الشهرية (جيجا)</label><input id="pQuota" inputmode="decimal" placeholder="مثال: 200" value="' + esc(p.quotaGB || "") + '"></div>' +
+        '<div class="field"><label>بداية الشهر (يوم)</label><input id="pDay" inputmode="numeric" placeholder="1" value="' + esc(p.cycleDay || 1) + '"><div class="sub">مثال: لو الباقة بتتجدد يوم 5، اكتب 5</div></div>' +
+        '<div class="field"><label>المستهلك لحد دلوقتي (جيجا)</label><input id="pUsed" inputmode="decimal" placeholder="مثال: 42.5" value="' + esc(p.usedGB || "") + '">' +
+        '<div class="sub">' + (ph && ph.fresh ? "في رقم جاي من الموبايل، وهو اللي بيتحسب. الرقم ده احتياطي." : "اكتبه من إعدادات الموبايل أو من صفحة الراوتر.") + '</div></div>' +
+        '<button class="btn primary block" type="button" id="pSave">حفظ</button>',
+      () => {
+        $("#pSave").onclick = () => {
+          S.plan = {
+            quotaGB: Math.max(0, parseFloat($("#pQuota").value) || 0),
+            cycleDay: Math.min(28, Math.max(1, parseInt($("#pDay").value, 10) || 1)),
+            usedGB: Math.max(0, parseFloat($("#pUsed").value) || 0),
+            usedAt: Date.now(),
+          };
+          save(); renderConsumption(); renderHome(); sheetClose(); toast("اتحفظ");
+        };
+      }
+    );
+  }
+
+  function sheetPhone() {
+    const ph = S.phone || {};
+    const rec = ph.record;
+    sheetOpen(
+      "ربط الموبايل",
+      '<div class="note-box">المتصفح مش بيقدر يقرا اسم الشبكة ولا استهلاك البيانات على أندرويد. الحل الوحيد إن موبايلك يبعتهم. المكروب بيبعتهم لملف خاص بيك على GitHub (gist سري)، والتطبيق بيقرا منه. الملف مش منشور ولا مربوط بالتطبيق — معرّفه محفوظ على جهازك بس.</div>' +
+        '<div class="field"><label>معرّف الملف (Gist ID)</label><input id="gId" dir="ltr" placeholder="مثال: 8f3c1b..." value="' + esc(ph.gistId || "") + '"><div class="sub">تلاقيه في آخر لينك الملف بعد gist.github.com/اسمك/</div></div>' +
+        '<button class="btn primary block" type="button" id="gSave">حفظ واختبار</button>' +
+        (ph.error ? '<p class="hint" style="color:var(--danger)">آخر محاولة: ' + esc(ph.error) + "</p>" : "") +
+        (rec ? '<div class="kv"><span>آخر وصول</span><b>' + fmtDate(ph.at) + '</b></div><div class="kv"><span>الرقم</span><b>' + num(rec.usedGB, 2) + ' GB</b></div>' : "") +
+        '<div class="section-head"><h2>خطوات المكروب (MacroDroid)</h2></div>' +
+        '<ol class="steps">' +
+        '<li>من GitHub: Settings ← Developer settings ← Personal access tokens ← Fine-grained tokens ← Generate new token. اختار Gists: Read and write. انسخ التوكن.</li>' +
+        '<li>اعمل Gist سري فيه ملف اسمه <b dir="ltr">state.json</b> وجواه: <code dir="ltr" style="font-size:.7rem">' + esc('{"ssid":"x","usedGB":0,"at":"2026-01-01T00:00:00Z"}') + "</code></li>" +
+        '<li>في MacroDroid: Add Macro ← Trigger: WiFi Connected (أو كل 3 ساعات).</li>' +
+        '<li>Action: HTTP Request. Method: PATCH. URL: <code dir="ltr" style="font-size:.68rem">https://api.github.com/gists/معرّف-الملف</code></li>' +
+        '<li>Headers: <b dir="ltr">Authorization: Bearer التوكن</b> و <b dir="ltr">Accept: application/vnd.github+json</b></li>' +
+        '<li>Body: ' + esc('{"files":{"state.json":{"content":"{\\"ssid\\":\\"{wifi_ssid}\\",\\"usedGB\\":0,\\"at\\":\\"{date}\\"}"}}}') + '</li>' +
+        '<li>استبدل <b dir="ltr">{wifi_ssid}</b> بمتغير الشبكة في MacroDroid، و<b dir="ltr">usedGB</b> برقم الاستهلاك اللي المكروب يقراه.</li>' +
+        '</ol>' +
+        '<div class="note-box warn">اسم الشبكة MacroDroid بيبعته لوحده. رقم الاستهلاك ممكن MacroDroid ما يقدرش يقراه على أندرويد الحديث؛ لو كده سيبه 0 واكتبه انت في «الباقة».</div>' +
+        '<button class="btn soft block" type="button" id="gCopy">نسخ قالب JSON</button>',
+      () => {
+        $("#gSave").onclick = async () => {
+          let v = ($("#gId").value || "").trim();
+          const m = v.match(/gist\.github\.com\/[^/]+\/([a-f0-9]+)/i);
+          if (m) v = m[1];
+          S.phone.gistId = v.replace(/[^a-zA-Z0-9]/g, "");
+          S.phone.at = 0;
+          save();
+          if (!S.phone.gistId) { toast("اكتب المعرّف"); return; }
+          await fetchPhone(true);
+          renderConsumption(); renderHome(); sheetPhone();
+          toast(S.phone.record ? "وصلت البيانات" : "لسه مفيش بيانات من الموبايل");
+        };
+        const cp = $("#gCopy");
+        if (cp) cp.onclick = async () => {
+          const t = '{"ssid":"اسم الشبكة","usedGB":0,"cycleDay":1,"at":"' + new Date().toISOString() + '"}';
+          try { await navigator.clipboard.writeText(t); toast("اتنسخ"); } catch (e) { toast("النسخ مش مسموح"); }
+        };
+      }
+    );
+  }
 
   /* ---------- boot ---------- */
   function boot() {

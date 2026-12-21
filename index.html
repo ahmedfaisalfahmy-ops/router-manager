@@ -84,6 +84,12 @@
 
     <div class="card host-card" id="hostCard"></div>
 
+    <button class="card link-card" type="button" data-go="consumption">
+      <span class="row-ico" data-ico="data"></span>
+      <span class="link-txt"><b>الاستهلاك</b><span id="consSub">باقة الشهر واستهلاك التطبيق</span></span>
+      <span class="chev" data-ico="chevron"></span>
+    </button>
+
     <div class="tiles" id="tiles">
       <button class="tile" type="button" data-go="devices"><span class="tile-ico" data-ico="devices"></span><span>الأجهزة</span></button>
       <button class="tile" type="button" data-go="speed"><span class="tile-ico" data-ico="speed"></span><span>اختبار السرعة</span></button>
@@ -168,6 +174,11 @@
     <p class="footnote">دي حاجات مفيش متصفح يقدر يقراها من غير ما تدخل على صفحة الراوتر بنفسك.</p>
   </section>
 
+  <!-- ============ الاستهلاك ============ -->
+  <section class="view hidden" id="v-consumption">
+    <div id="consBody"></div>
+  </section>
+
   <!-- ============ الإعدادات ============ -->
   <section class="view hidden" id="v-settings">
     <div class="card switch-card">
@@ -185,6 +196,7 @@
       <button class="menu-row" type="button" data-sheet="detect"><span class="menu-ico" data-ico="search"></span><span class="menu-txt"><b>تعرّف على الراوتر</b><span id="detectSub">يعرف عنوان الراوتر اللي انت عليه</span></span><span class="chev" data-ico="chevron"></span></button>
       <button class="menu-row" type="button" data-sheet="routers"><span class="menu-ico" data-ico="router"></span><span class="menu-txt"><b>الراوترات المحفوظة</b><span id="routersSub">إضافة بيانات الدخول</span></span><span class="chev" data-ico="chevron"></span></button>
       <button class="menu-row" type="button" data-sheet="wifi"><span class="menu-ico" data-ico="wifi"></span><span class="menu-txt"><b>إعدادات الواي فاي</b><span>الاسم والباسورد والقناة</span></span><span class="chev" data-ico="chevron"></span></button>
+      <button class="menu-row" type="button" data-go="consumption"><span class="menu-ico" data-ico="data"></span><span class="menu-txt"><b>الاستهلاك والباقة</b><span id="consMenuSub">الشهر والباقي والاستهلاك</span></span><span class="chev" data-ico="chevron"></span></button>
       <button class="menu-row" type="button" data-sheet="schedule"><span class="menu-ico" data-ico="clock"></span><span class="menu-txt"><b>الجدولة</b><span id="scheduleSub">أوقات قطع وإعادة تشغيل</span></span><span class="chev" data-ico="chevron"></span></button>
       <button class="menu-row" type="button" data-go="security"><span class="menu-ico" data-ico="shield"></span><span class="menu-txt"><b>فحص أمان الشبكة</b><span>التشفير وطريقة الحماية</span></span><span class="chev" data-ico="chevron"></span></button>
       <button class="menu-row" type="button" data-sheet="backup"><span class="menu-ico" data-ico="cloud"></span><span class="menu-txt"><b>نسخة احتياطية</b><span>حفظ واسترجاع إعدادات التطبيق</span></span><span class="chev" data-ico="chevron"></span></button>
