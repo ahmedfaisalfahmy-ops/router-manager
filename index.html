@@ -50,10 +50,11 @@
     <div class="card net-card">
       <div class="net-row">
         <div class="net-ico" id="netIco"></div>
-        <div class="net-txt">
+        <button class="net-txt" type="button" data-sheet="ssid" id="netNameBtn" aria-label="اسم الشبكة">
           <span class="lbl">شبكة الواي فاي الحالية</span>
           <b class="val" id="netName">لم تُحدَّد</b>
-        </div>
+          <span class="net-edit" id="netEditHint">اضغط لتكتب الاسم</span>
+        </button>
         <button class="dev-count" id="devCountBtn" type="button">
           <b id="devCount">0</b><span>جهاز مسجّل</span>
         </button>
@@ -80,6 +81,8 @@
         <button class="text-btn" type="button" data-go="security">تفاصيل الاتصال</button>
       </div>
     </div>
+
+    <div class="card host-card" id="hostCard"></div>
 
     <div class="tiles" id="tiles">
       <button class="tile" type="button" data-go="devices"><span class="tile-ico" data-ico="devices"></span><span>الأجهزة</span></button>

@@ -167,7 +167,7 @@
   });
 
   /* ---------- network info ---------- */
-  const net = { ip: null, meta: null, at: 0, type: null };
+  const net = { ip: null, meta: null, at: 0, type: null, asn: null };
   function connType() {
     const c = navigator.connection || {};
     if (c.type) return c.type;
@@ -182,6 +182,7 @@
       const j = await r.json();
       net.meta = j;
       net.ip = j.clientIp || null;
+      net.asn = j.asn || null;
       net.at = Date.now();
     } catch (e) {
       try {
@@ -231,6 +232,7 @@
     $("#netStateSub").textContent = sub;
 
     $("#netName").textContent = S.network.ssid || "لم تُحدَّد";
+    $("#netEditHint").textContent = S.network.ssid ? "اضغط للتعديل" : "اضغط لتكتب الاسم";
     $("#devCount").textContent = S.devices.length;
 
     const last = S.tests[0];
@@ -243,8 +245,42 @@
       ? "جارٍ جلب العنوان…"
       : "محتاج نت عشان يظهر.";
 
+    renderHostCard();
     renderRouterCard();
     paintIcons();
+  }
+
+  function renderHostCard() {
+    const box = $("#hostCard");
+    if (!box) return;
+    const m = net.meta || {};
+    const isp = m.asOrganization || m.asnOrganization || "";
+    const city = m.city || "";
+    const country = m.country || "";
+    const place = city && country ? city + " · " + country : city || country || "";
+    const head =
+      '<div class="host-head"><span class="row-ico">' + ICONS.globe + "</span>" +
+      '<div class="row-txt"><b>الشبكة اللي انت عليها</b><span class="ar">مزوّد النت والمكان من فحص عنوانك</span></div>' +
+      '<button class="mini-btn" type="button" id="hostRefresh" aria-label="تحديث">' + ICONS.refresh + "</button></div>";
+    if (!net.ip) {
+      box.innerHTML = head + '<p class="host-empty">' + (navigator.onLine ? "بنجيب بيانات الشبكة…" : "مش متاح من غير نت.") + "</p>";
+      const rb = $("#hostRefresh");
+      if (rb) rb.onclick = () => fetchNetInfo(true).then(() => renderHome());
+      return;
+    }
+    box.innerHTML =
+      head +
+      '<div class="host-row"><span class="k">مزوّد الخدمة</span><span class="v">' + (isp ? esc(isp) : "غير معروف") + "</span></div>" +
+      '<div class="host-row"><span class="k">المدينة</span><span class="v">' + (place ? esc(place) : "غير معروف") + "</span></div>" +
+      '<div class="host-row"><span class="k">عنوان IP العام</span><span class="v">' + esc(net.ip) + "</span>" +
+      '<button class="mini-btn" type="button" id="hostCopy" aria-label="نسخ">' + ICONS.copy + "</button></div>" +
+      (net.asn ? '<div class="host-row"><span class="k">ASN</span><span class="v">' + esc(net.asn) + "</span></div>" : "");
+    const cb = $("#hostCopy");
+    if (cb) cb.onclick = async () => {
+      try { await navigator.clipboard.writeText(net.ip); toast("اتنسخ: " + net.ip); } catch (e) { toast("النسخ مش مسموح"); }
+    };
+    const rb = $("#hostRefresh");
+    if (rb) rb.onclick = () => { net.at = 0; fetchNetInfo(true).then(() => renderHome()); };
   }
 
   function renderRouterCard() {
@@ -787,6 +823,7 @@
     if (name === "detect") return sheetDetect();
     if (name === "routers") return sheetRouters();
     if (name === "wifi") return sheetWifi();
+    if (name === "ssid") return sheetSsid();
     if (name === "rename") return sheetRename();
     if (name === "password") return sheetPassword();
     if (name === "signal") return sheetSignal();
@@ -953,6 +990,26 @@
           S.network.ssid = ($("#ssidIn").value || "").trim();
           save(); renderHome(); sheetClose(); toast("الاسم اتحفظ في التطبيق");
         };
+      }
+    );
+  }
+
+  function sheetSsid() {
+    sheetOpen(
+      "اسم الشبكة",
+      '<div class="note-box">المتصفح مش بيقدر يقرا اسم الواي فاي على أندرويد، فالاسم ده انت اللي بتكتبه وبيتحفظ مع إعداداتك. لو غيّرت الشبكة بعد كده عدّله من هنا.</div>' +
+        '<div class="field"><label>اسم شبكتك</label><input id="ssidQuick" placeholder="مثال: Home-WiFi" value="' + esc(S.network.ssid) + '"></div>' +
+        '<button class="btn primary block" type="button" id="ssidQuickSave">حفظ الاسم</button>' +
+        (S.network.ssid ? '<button class="btn outline block" type="button" id="ssidClear">امسح الاسم</button>' : "") +
+        '<p class="hint">نوع الاتصال اللي المتصفح شايفه دلوقتي: ' + esc((navigator.connection && navigator.connection.effectiveType) ? navigator.connection.effectiveType.toUpperCase() : "غير متاح") + " — ده تقدير من المتصفح، مش اسم الشبكة.</p>",
+      () => {
+        $("#ssidQuickSave").onclick = () => {
+          S.network.ssid = ($("#ssidQuick").value || "").trim();
+          save(); renderHome(); sheetClose();
+          toast(S.network.ssid ? "الاسم اتحفظ" : "الاسم اتفضّى");
+        };
+        const c = $("#ssidClear");
+        if (c) c.onclick = () => { S.network.ssid = ""; save(); renderHome(); sheetClose(); };
       }
     );
   }
