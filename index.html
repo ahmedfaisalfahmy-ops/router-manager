@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>راوتر — إدارة الشبكة المنزلية</title>
+<meta name="description" content="إدارة شبكة الواي فاي: سرعة حقيقية، أجهزة، أمان، وإعدادات — كل البيانات على جهازك.">
+<meta name="theme-color" content="#16324f" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131e29" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="راوتر">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-64.png" sizes="64x64">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<header class="appbar" id="appbar">
+  <div class="ab-side ab-start">
+    <button class="icon-btn hidden" id="backBtn" type="button" aria-label="رجوع"></button>
+    <div class="avatar hidden" id="avatarBtn" aria-hidden="true">أ</div>
+  </div>
+  <div class="ab-title">
+    <h1 id="abTitle">الراوتر</h1>
+    <p id="abSub">إدارة الشبكة المنزلية</p>
+  </div>
+  <div class="ab-side ab-end">
+    <button class="icon-btn" id="bellBtn" type="button" aria-label="التنبيهات"></button>
+    <button class="icon-btn logo-btn hidden" id="logoBtn" type="button" aria-label="الرئيسية"></button>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- ============ الرئيسية ============ -->
+  <section class="view" id="v-home">
+    <div class="card hero-card" id="heroCard">
+      <div class="hero-row">
+        <div class="hero-art" id="heroArt"></div>
+        <div class="hero-txt">
+          <div class="state-pill" id="netState"><i></i><span>متصل</span></div>
+          <p class="state-sub" id="netStateSub">جارٍ فحص الاتصال…</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card net-card">
+      <div class="net-row">
+        <div class="net-ico" id="netIco"></div>
+        <div class="net-txt">
+          <span class="lbl">شبكة الواي فاي الحالية</span>
+          <b class="val" id="netName">لم تُحدَّد</b>
+        </div>
+        <button class="dev-count" id="devCountBtn" type="button">
+          <b id="devCount">0</b><span>جهاز مسجّل</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="card router-card" id="routerCard"></div>
+
+    <div class="card stat-card">
+      <div class="stat-col">
+        <span class="lbl">سرعة الاتصال</span>
+        <div class="stat-big"><b id="homeSpeed">—</b><span>Mbps</span></div>
+        <div class="stat-gauge" id="homeGauge"></div>
+        <button class="text-btn" type="button" data-go="speed">اقيس السرعة</button>
+      </div>
+      <div class="stat-div"></div>
+      <div class="stat-col">
+        <span class="lbl">عنوان IP العام</span>
+        <div class="ip-line">
+          <code id="homeIp">—</code>
+          <button class="mini-btn" id="copyIpBtn" type="button" aria-label="نسخ"></button>
+        </div>
+        <p class="hint" id="ipHint">محتاج نت عشان يظهر.</p>
+        <button class="text-btn" type="button" data-go="security">تفاصيل الاتصال</button>
+      </div>
+    </div>
+
+    <div class="tiles" id="tiles">
+      <button class="tile" type="button" data-go="devices"><span class="tile-ico" data-ico="devices"></span><span>الأجهزة</span></button>
+      <button class="tile" type="button" data-go="speed"><span class="tile-ico" data-ico="speed"></span><span>اختبار السرعة</span></button>
+      <button class="tile" type="button" data-sheet="signal"><span class="tile-ico" data-ico="signal"></span><span>قوة الإشارة</span></button>
+      <button class="tile" type="button" data-sheet="reboot"><span class="tile-ico" data-ico="power"></span><span>إعادة التشغيل</span></button>
+    </div>
+
+    <button class="btn primary block" type="button" data-sheet="rename"><span data-ico="edit"></span>تغيير اسم الشبكة</button>
+    <button class="btn outline block" type="button" data-sheet="password"><span data-ico="lock"></span>تغيير الباسورد</button>
+    <p class="footnote">الاسم والباسورد بيتغيّروا من صفحة الراوتر نفسه. التطبيق بيوريك الخطوات وبيحفظ بياناتك — مش بيدّعي إنه بيغيّرها.</p>
+  </section>
+
+  <!-- ============ الأجهزة ============ -->
+  <section class="view hidden" id="v-devices">
+    <div class="card soft-card" id="devIntro">
+      <div class="soft-ico" data-ico="info"></div>
+      <div>
+        <b>المتصفح مش قادر يقرأ قائمة أجهزة الراوتر</b>
+        <p>الأجهزة اللي بتضيفها هنا محفوظة على جهازك كسجل للشبكة. الحظر الفعلي بيتعمل من صفحة الراوتر.</p>
+      </div>
+    </div>
+
+    <div class="section-head">
+      <h2>الأجهزة المسجّلة</h2>
+      <button class="btn tiny primary" type="button" id="addDeviceBtn"><span data-ico="plus"></span>إضافة جهاز</button>
+    </div>
+    <div id="deviceList" class="list"></div>
+
+    <div class="section-head" id="blockedHead" hidden>
+      <h2>محظور في التطبيق</h2>
+    </div>
+    <div id="blockedList" class="list"></div>
+  </section>
+
+  <!-- ============ اختبار السرعة ============ -->
+  <section class="view hidden" id="v-speed">
+    <div class="card gauge-card">
+      <span class="gauge-lbl">سرعة التنزيل</span>
+      <div class="gauge-wrap" id="gaugeWrap"></div>
+      <div class="gauge-status" id="speedStatus">اضغط «ابدأ الاختبار»</div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric"><span class="m-ico" data-ico="download"></span><span class="m-lbl">التنزيل</span><b id="mDown">—</b><span class="m-unit">Mbps</span></div>
+      <div class="metric"><span class="m-ico" data-ico="ping"></span><span class="m-lbl">البينغ</span><b id="mPing">—</b><span class="m-unit">ms</span></div>
+      <div class="metric"><span class="m-ico" data-ico="upload"></span><span class="m-lbl">الرفع</span><b id="mUp">—</b><span class="m-unit">Mbps</span></div>
+    </div>
+
+    <button class="btn primary block" type="button" id="startTestBtn"><span data-ico="play"></span><span id="startTestLbl">ابدأ الاختبار</span></button>
+
+    <div class="card sec-card">
+      <div class="sec-head">
+        <div class="sec-ico" data-ico="shield"></div>
+        <div class="sec-txt">
+          <b>فحص أمان الاتصال</b>
+          <span class="chip" id="secChip">لم يُفحص</span>
+        </div>
+        <button class="text-btn" type="button" data-go="security">تفاصيل</button>
+      </div>
+      <p class="hint" id="secLine">بيتفحص تلقائيًا لما تفتح الصفحة.</p>
+    </div>
+
+    <div class="section-head" id="histHead" hidden><h2>آخر القياسات</h2></div>
+    <div id="testHistory" class="list"></div>
+    <p class="footnote">القياس حقيقي من جهازك على سيرفرات Cloudflare. الأرقام بتتأثر بالشبكة اللي انت عليها دلوقتي.</p>
+  </section>
+
+  <!-- ============ فحص الأمان ============ -->
+  <section class="view hidden" id="v-security">
+    <div class="card sec-hero">
+      <div class="sec-hero-ico" id="secHeroIco"></div>
+      <b id="secHeroTitle">فحص أمان الشبكة</b>
+      <p id="secHeroSub">بيتفحص اللي المتصفح يقدر يشوفه فعلاً.</p>
+      <button class="btn soft" type="button" id="rescanBtn"><span data-ico="refresh"></span>إعادة الفحص</button>
+    </div>
+
+    <div class="section-head"><h2>اتفحص فعلاً</h2></div>
+    <div id="secChecks" class="list"></div>
+
+    <div class="section-head"><h2>محتاج صلاحية الراوتر</h2></div>
+    <div id="secRouter" class="list"></div>
+    <p class="footnote">دي حاجات مفيش متصفح يقدر يقراها من غير ما تدخل على صفحة الراوتر بنفسك.</p>
+  </section>
+
+  <!-- ============ الإعدادات ============ -->
+  <section class="view hidden" id="v-settings">
+    <div class="card switch-card">
+      <div class="sw-row">
+        <div class="sw-txt"><b>الوضع الليلي</b><span>نفس الشكل، الألوان بس بتتغيّر</span></div>
+        <button class="toggle" id="darkToggle" type="button" role="switch" aria-checked="false"><i></i></button>
+      </div>
+      <div class="sw-row sub">
+        <div class="sw-txt"><b>حسب وضع الموبايل</b></div>
+        <button class="toggle" id="sysToggle" type="button" role="switch" aria-checked="true"><i></i></button>
+      </div>
+    </div>
+
+    <div class="card menu-card" id="settingsMenu">
+      <button class="menu-row" type="button" data-sheet="detect"><span class="menu-ico" data-ico="search"></span><span class="menu-txt"><b>تعرّف على الراوتر</b><span id="detectSub">يعرف عنوان الراوتر اللي انت عليه</span></span><span class="chev" data-ico="chevron"></span></button>
+      <button class="menu-row" type="button" data-sheet="routers"><span class="menu-ico" data-ico="router"></span><span class="menu-txt"><b>الراوترات المحفوظة</b><span id="routersSub">إضافة بيانات الدخول</span></span><span class="chev" data-ico="chevron"></span></button>
+      <button class="menu-row" type="button" data-sheet="wifi"><span class="menu-ico" data-ico="wifi"></span><span class="menu-txt"><b>إعدادات الواي فاي</b><span>الاسم والباسورد والقناة</span></span><span class="chev" data-ico="chevron"></span></button>
+      <button class="menu-row" type="button" data-sheet="schedule"><span class="menu-ico" data-ico="clock"></span><span class="menu-txt"><b>الجدولة</b><span id="scheduleSub">أوقات قطع وإعادة تشغيل</span></span><span class="chev" data-ico="chevron"></span></button>
+      <button class="menu-row" type="button" data-go="security"><span class="menu-ico" data-ico="shield"></span><span class="menu-txt"><b>فحص أمان الشبكة</b><span>التشفير وطريقة الحماية</span></span><span class="chev" data-ico="chevron"></span></button>
+      <button class="menu-row" type="button" data-sheet="backup"><span class="menu-ico" data-ico="cloud"></span><span class="menu-txt"><b>نسخة احتياطية</b><span>حفظ واسترجاع إعدادات التطبيق</span></span><span class="chev" data-ico="chevron"></span></button>
+    </div>
+
+    <div class="card switch-card">
+      <div class="sw-row">
+        <div class="sw-txt"><b>تنبيهات الشبكة</b><span>تنبيه لما تنقطع أو ترجع (والتطبيق مفتوح)</span></div>
+        <button class="toggle" id="notifyToggle" type="button" role="switch" aria-checked="false"><i></i></button>
+      </div>
+    </div>
+
+    <div class="card upd-card">
+      <div class="upd-head">
+        <b>التحديثات</b>
+        <span>الإصدار <span id="verLbl">1.0.0</span></span>
+      </div>
+      <button class="btn soft block" type="button" id="checkUpdateBtn"><span data-ico="download"></span>فحص التحديثات</button>
+      <p class="hint" id="updHint"></p>
+    </div>
+  </section>
+
+  <!-- ============ حسابي ============ -->
+  <section class="view hidden" id="v-account">
+    <div class="card prof-card">
+      <div class="prof-ava" id="profAva">أ</div>
+      <b id="profName">مستخدم التطبيق</b>
+      <span>بياناتك محفوظة على جهازك بس</span>
+      <button class="text-btn" type="button" data-sheet="profile">تعديل الاسم</button>
+    </div>
+
+    <div class="stats-grid" id="statsGrid"></div>
+
+    <button class="btn primary block hidden" type="button" id="installBtn"><span data-ico="download"></span>ثبّت التطبيق على الشاشة</button>
+    <div class="card soft-card hidden" id="installHint">
+      <div class="soft-ico" data-ico="info"></div>
+      <div><b>التثبيت على الشاشة</b><p id="installHintTxt">من كروم: النقط التلاتة ← «إضافة إلى الشاشة الرئيسية».</p></div>
+    </div>
+
+    <div class="card menu-card">
+      <button class="menu-row" type="button" data-sheet="backup"><span class="menu-ico" data-ico="cloud"></span><span class="menu-txt"><b>نسخة احتياطية</b><span>تصدير واستيراد</span></span><span class="chev" data-ico="chevron"></span></button>
+      <button class="menu-row" type="button" data-sheet="about"><span class="menu-ico" data-ico="help"></span><span class="menu-txt"><b>إيه اللي شغال فعلاً؟</b><span>الحقيقة كاملة عن قدرات التطبيق</span></span><span class="chev" data-ico="chevron"></span></button>
+      <button class="menu-row danger" type="button" data-sheet="wipe"><span class="menu-ico" data-ico="trash"></span><span class="menu-txt"><b>مسح بيانات التطبيق</b><span>الأجهزة والراوترات والقياسات</span></span><span class="chev" data-ico="chevron"></span></button>
+    </div>
+    <p class="footnote">راوتر — Router Manager · نسخة ويب تتثبت على الشاشة · مفيش سيرفر بيستقبل بياناتك.</p>
+  </section>
+
+</main>
+
+<nav class="tabbar" id="tabbar">
+  <button class="tab" type="button" data-tab="home"><span class="tab-ico" data-ico="home"></span><span>الرئيسية</span></button>
+  <button class="tab" type="button" data-tab="devices"><span class="tab-ico" data-ico="devices"></span><span>الأجهزة</span></button>
+  <button class="tab" type="button" data-tab="settings"><span class="tab-ico" data-ico="settings"></span><span>الإعدادات</span></button>
+  <button class="tab" type="button" data-tab="account"><span class="tab-ico" data-ico="account"></span><span>حسابي</span></button>
+</nav>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true">
+  <div class="sheet-grab"></div>
+  <div class="sheet-head">
+    <b id="sheetTitle">—</b>
+    <button class="icon-btn" id="sheetClose" type="button" aria-label="إغلاق"></button>
+  </div>
+  <div class="sheet-body" id="sheetBody"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
