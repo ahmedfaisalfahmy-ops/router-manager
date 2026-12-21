@@ -148,7 +148,8 @@
     $("#logoBtn").classList.toggle("hidden", !isSub);
     const tabOf = isSub ? "home" : view;
     $$(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === tabOf));
-    window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
+    window.scrollTo(0, 0);
+    requestAnimationFrame(function () { window.scrollTo(0, 0); });
     if (!(opts && opts.replace)) {
       try { history.pushState({ view: view }, "", "#" + view); } catch (e) {}
     }
@@ -417,7 +418,7 @@
       .map(
         (t) =>
           '<div class="row-card"><span class="row-ico">' + ICONS.speed + "</span>" +
-          '<div class="row-txt"><b dir="ltr">' + num(t.down, 1) + " / " + num(t.up, 1) + ' Mbps</b><span class="ar">بينغ <span dir="ltr">' + num(t.ping, 0) + ' ms</span> · <span dir="ltr">' + fmtDate(t.at) + "</span></span></div></div>"
+          '<div class="row-txt"><b dir="ltr">' + num(t.down, 1) + " / " + num(t.up, 1) + ' Mbps</b><span class="ar">بينغ ' + num(t.ping, 0) + ' ms · <span dir="ltr">' + fmtDate(t.at) + "</span></span></div></div>"
       )
       .join("");
     paintIcons($("#v-speed"));
