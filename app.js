@@ -711,7 +711,7 @@
     const p = await Notification.requestPermission();
     if (p === "granted") {
       S.settings.notify = true; save(); renderSettings();
-      new Notification("راوتر", { body: "التنبيهات شغالة", icon: "icons/icon-192.png" });
+      new Notification("راوتر", { body: "التنبيهات شغالة", icon: "icon-192.png" });
     } else {
       toast("المتصفح رفض التنبيهات — فعّلها من إعدادات الموقع");
     }
@@ -1152,7 +1152,7 @@
           S.settings.notify = p === "granted"; save(); renderSettings(); sheetNotify();
         };
         const t = $("#testBtn");
-        if (t) t.onclick = () => new Notification("راوتر", { body: "التنبيهات شغالة", icon: "icons/icon-192.png" });
+        if (t) t.onclick = () => new Notification("راوتر", { body: "التنبيهات شغالة", icon: "icon-192.png" });
       }
     );
   }
@@ -1222,7 +1222,7 @@
       const fired = lastDayFired[s.id];
       if (fired === key) return;
       lastDayFired[s.id] = key;
-      try { new Notification("راوتر · " + s.label, { body: "الموعد ده بيبدأ دلوقتي", icon: "icons/icon-192.png" }); } catch (e) {}
+      try { new Notification("راوتر · " + s.label, { body: "الموعد ده بيبدأ دلوقتي", icon: "icon-192.png" }); } catch (e) {}
     });
   }, 30000);
 
