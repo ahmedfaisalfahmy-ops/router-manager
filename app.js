@@ -51,7 +51,7 @@
 
   /* ---------- state ---------- */
   const KEY = "router-manager:v1";
-  const APP_VERSION = "1.0.0";
+  const APP_VERSION = "1.0.1";
   const EMPTY = {
     v: 1,
     profile: { name: "" },
@@ -1180,6 +1180,7 @@
       ["تغيير اسم الشبكة والباسورد", "محتاج الراوتر", "التطبيق بيوريك الخطوات ويفتح الصفحة."],
       ["فحص تشفير الواي فاي", "محتاج الراوتر", "WPA2/WPA3 وكلمة المرور مش بيتقروا من المتصفح."],
       ["الجدولة والتنبيهات", "شغال محليًا", "تنبيهات على الموبايل والتطبيق مفتوح. مش أوامر للراوتر."],
+      ["استهلاك الموبايل واسم الشبكة", "جوه التطبيق", "تطبيق أندرويد بيقرا عدّاد البيانات واسم الواي فاي. المتصفح ممنوع من الاتنين."],
       ["نسخة احتياطية", "شغال", "تصدير واستيراد إعدادات التطبيق."],
     ];
     sheetOpen(
@@ -1358,15 +1359,59 @@
     return { bytes: bytes, reqs: reqs };
   }
 
+  // What the Android shell can read and a browser cannot: the real SSID and the
+  // phone's own data counters. The shell exposes window.RouterNative.getInfo()
+  // and mirrors it into localStorage["router-native:v1"]. Both are absent in a
+  // plain browser, so this returns null there and nothing is invented.
+  function nativeInfo() {
+    try {
+      if (window.RouterNative && typeof window.RouterNative.getInfo === "function") {
+        const j = JSON.parse(window.RouterNative.getInfo());
+        if (j && typeof j === "object") { j.at = Date.now(); return j; }
+      }
+    } catch (e) {}
+    try {
+      const raw = localStorage.getItem("router-native:v1");
+      if (raw) {
+        const j = JSON.parse(raw);
+        if (j && typeof j === "object") return j;
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function nativeRecord() {
+    const n = nativeInfo();
+    if (!n) return null;
+    const u = n.usage && typeof n.usage === "object" ? n.usage : null;
+    const bytes = u && typeof u.monthlyTotalBytes === "number" && isFinite(u.monthlyTotalBytes) ? u.monthlyTotalBytes : null;
+    const ssid = typeof n.ssid === "string" ? n.ssid.trim() : "";
+    if (bytes === null && !ssid) return null;
+    return {
+      rec: { usedGB: bytes === null ? null : bytes / 1e9, ssid: ssid, period: (u && u.periodLabel) || "", source: "device" },
+      at: n.at || Date.now(),
+    };
+  }
+
   function phoneRecord() {
+    const found = [];
     const r = S.phone && S.phone.record;
-    if (!r || typeof r !== "object") return null;
-    const hasNum = typeof r.usedGB === "number" && isFinite(r.usedGB);
-    const hasSsid = typeof r.ssid === "string" && r.ssid.trim().length > 0;
-    if (!hasNum && !hasSsid) return null;
-    const t = r.at ? new Date(r.at).getTime() : 0;
-    const at = t && isFinite(t) ? t : (S.phone.at || Date.now());
-    return { rec: r, at: at, hasNum: hasNum, hasSsid: hasSsid, fresh: Date.now() - at < 7 * 86400000 };
+    if (r && typeof r === "object") {
+      const hasNum = typeof r.usedGB === "number" && isFinite(r.usedGB);
+      const hasSsid = typeof r.ssid === "string" && r.ssid.trim().length > 0;
+      if (hasNum || hasSsid) {
+        const t = r.at ? new Date(r.at).getTime() : 0;
+        found.push({ rec: r, at: t && isFinite(t) ? t : (S.phone.at || Date.now()), hasNum: hasNum, hasSsid: hasSsid });
+      }
+    }
+    const nr = nativeRecord();
+    if (nr) found.push({ rec: nr.rec, at: nr.at, hasNum: nr.rec.usedGB !== null, hasSsid: !!nr.rec.ssid });
+    if (!found.length) return null;
+    // A real number beats a name-only reading; otherwise the newest reading wins.
+    const withNum = found.filter((x) => x.hasNum).sort((a, b) => b.at - a.at)[0];
+    const pick = withNum || found.sort((a, b) => b.at - a.at)[0];
+    pick.fresh = Date.now() - pick.at < 7 * 86400000;
+    return pick;
   }
 
   async function fetchPhone(force) {
@@ -1438,19 +1483,25 @@
     if (ph && ph.fresh) {
       h += '<div class="card">' +
         '<div class="sec-head"><div class="sec-ico">' + ICONS.phone + '</div><div class="sec-txt"><b>استهلاك الشهر من الموبايل</b>' +
-        '<span class="tag">من الموبايل</span></div><button class="text-btn" type="button" data-sheet="phone">إعدادات</button></div>' +
+        '<span class="tag">من الموبايل</span></div></div>' +
         (ph.hasNum
           ? '<div class="big-num"><span dir="ltr">' + num(ph.rec.usedGB, 2) + '</span> <small>GB</small></div>'
           : '<p class="hint">وصل من الموبايل اسم الشبكة بس، ورقم الاستهلاك لسه ماوصلش. اكتبه في «الباقة» لحد ما يوصل.</p>') +
         '<div class="kv"><span>آخر تحديث</span><b>' + fmtDate(ph.at) + '</b></div>' +
         (ph.rec.ssid ? '<div class="kv"><span>الشبكة وقت الإرسال</span><b class="ar">' + esc(ph.rec.ssid) + '</b></div>' : '') +
-        '<p class="hint">الرقم جاي من موبايلك. لو المكروب وقف، ده آخر رقم وصل.</p></div>';
+        '<p class="hint">الرقم ده مقروء من عدّاد موبايلك. لو التطبيق ما اتفتحش من فترة، ده آخر رقم وصله.</p></div>';
+    } else if (nativeInfo()) {
+      // Inside the Android app there is nothing to set up: it reads the counters itself.
+      h += '<div class="card">' +
+        '<div class="sec-head"><div class="sec-ico">' + ICONS.phone + '</div><div class="sec-txt"><b>استهلاك الشهر</b>' +
+        '<span class="chip warn">مستني الرقم من الموبايل</span></div></div>' +
+        '<p class="hint">التطبيق بيقرا عدّاد البيانات من موبايلك بنفسه. الرقم لسه مش ظاهر — غالبًا صلاحية «الوصول لاستخدام البيانات» مقفولة للتطبيق.</p>' +
+        '<button class="btn soft block" type="button" id="usagePerm">افتح إعدادات الصلاحية</button></div>';
     } else {
       h += '<div class="card">' +
         '<div class="sec-head"><div class="sec-ico">' + ICONS.phone + '</div><div class="sec-txt"><b>استهلاك الشهر</b>' +
-        '<span class="chip muted">لسه مفيش من الموبايل</span></div></div>' +
-        '<p class="hint">مفيش رقم جاي من موبايلك. اربط الموبايل عشان يوصل لوحده، أو اكتب الرقم بإيدك في «الباقة» تحت. ومن غير أي تطبيق: أندرويد ← الإعدادات ← الشبكة ← استهلاك البيانات.</p>' +
-        '<button class="btn soft block" type="button" data-sheet="phone">ربط الموبايل</button></div>';
+        '<span class="chip muted">من التطبيق على أندرويد</span></div></div>' +
+        '<p class="hint">المتصفح مش بيقدر يقرا عدّاد بيانات الموبايل. الرقم الحقيقي بيظهر جوه تطبيق «راوتر» على أندرويد. هنا اكتب رقمك بإيدك في «الباقة» تحت، أو شوفه من: أندرويد ← الإعدادات ← الشبكة ← استهلاك البيانات.</p></div>';
     }
 
     h += '<div class="card">' +
@@ -1464,7 +1515,8 @@
         '<div class="kv"><span>الباقي</span><b>' + num(p.remain, 2) + ' GB</b></div>' +
         '<div class="kv"><span>أيام باقية في الشهر</span><b>' + p.daysLeft + ' من ' + p.daysTotal + '</b></div>' +
         '<div class="kv"><span>الميزانية اليومية</span><b>' + num(p.perDay, 2) + ' GB/يوم</b></div>' +
-        '<p class="hint">الحساب على بداية الشهر اللي كتبتها (' + p.start.getDate() + '/' + (p.start.getMonth() + 1) + '). الأرقام دي من بياناتك، مش مقاسة.</p>';
+        '<p class="hint">الحساب على بداية الشهر اللي كتبتها (' + p.start.getDate() + '/' + (p.start.getMonth() + 1) + '). ' +
+          (p.source === "phone" ? "المستهلك متقاس من عدّاد موبايلك." : "المستهلك اللي كتبته انت — مش مقاس.") + '</p>';
     } else {
       h += '<p class="hint">اكتب سعر الباقة بالجيجا وبداية الشهر، وهنحسبلك الباقي والميزانية اليومية.</p>' +
         '<button class="btn soft block" type="button" data-sheet="plan">اكتب بيانات الباقة</button>';
@@ -1481,6 +1533,16 @@
     paintIcons(body);
     const rs = $("#resetSession");
     if (rs) rs.onclick = function () { S.session = { bytes: 0, reqs: 0 }; save(); renderConsumption(); toast("اتصفّر للجلسة دي"); };
+    const up = $("#usagePerm");
+    if (up) up.onclick = function () {
+      try {
+        if (window.RouterNative && typeof window.RouterNative.openUsageAccessSettings === "function") {
+          window.RouterNative.openUsageAccessSettings();
+          return;
+        }
+      } catch (e) {}
+      toast("إعدادات أندرويد ← التطبيقات ← راوتر ← صلاحية الوصول لاستخدام البيانات");
+    };
   }
 
   function sheetPlan() {
@@ -1488,7 +1550,7 @@
     const ph = phoneRecord();
     sheetOpen(
       "بيانات الباقة",
-      '<div class="note-box">الأرقام دي انت اللي بتكتبها. التطبيق مش بيقدر يقرا استهلاك الموبايل من المتصفح.</div>' +
+      '<div class="note-box">الباقة انت اللي بتكتبها. الاستهلاك نفسه بيتقاس من الموبايل جوه التطبيق على أندرويد.</div>' +
         '<div class="field"><label>الباقة الشهرية (جيجا)</label><input id="pQuota" inputmode="decimal" placeholder="مثال: 200" value="' + esc(p.quotaGB || "") + '"></div>' +
         '<div class="field"><label>بداية الشهر (يوم)</label><input id="pDay" inputmode="numeric" placeholder="1" value="' + esc(p.cycleDay || 1) + '"><div class="sub">مثال: لو الباقة بتتجدد يوم 5، اكتب 5</div></div>' +
         '<div class="field"><label>المستهلك لحد دلوقتي (جيجا)</label><input id="pUsed" inputmode="decimal" placeholder="مثال: 42.5" value="' + esc(p.usedGB || "") + '">' +
@@ -1512,8 +1574,8 @@
     const ph = S.phone || {};
     const rec = ph.record;
     sheetOpen(
-      "ربط الموبايل",
-      '<div class="note-box">المتصفح مش بيقدر يقرا اسم الشبكة ولا استهلاك البيانات على أندرويد. الحل الوحيد إن موبايلك يبعتهم. المكروب بيبعتهم لملف خاص بيك على GitHub (gist سري)، والتطبيق بيقرا منه. الملف مش منشور ولا مربوط بالتطبيق — معرّفه محفوظ على جهازك بس.</div>' +
+      "طريقة قديمة (ملف Gist)",
+      '<div class="note-box">الطريقة دي مش محتاجة. تطبيق «راوتر» على أندرويد بيقرا اسم الشبكة وعدّاد البيانات بنفسه. سيبها فاضية إلا لو انت عايز تربط من غير التطبيق (المكروب).</div>' +
         '<div class="field"><label>معرّف الملف (Gist ID)</label><input id="gId" dir="ltr" placeholder="مثال: 8f3c1b..." value="' + esc(ph.gistId || "") + '"><div class="sub">تلاقيه في آخر لينك الملف بعد gist.github.com/اسمك/</div></div>' +
         '<button class="btn primary block" type="button" id="gSave">حفظ واختبار</button>' +
         (ph.error ? '<p class="hint" style="color:var(--danger)">آخر محاولة: ' + esc(ph.error) + "</p>" : "") +

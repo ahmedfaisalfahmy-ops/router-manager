@@ -438,3 +438,7 @@ main{max-width:540px;margin:0 auto;padding:6px 14px 0}
 @media (min-width:560px){
   body{font-size:15.5px}
 }
+
+/* small link that keeps an obsolete setup path out of the main flow */
+.legacy-link { text-align: center; margin: -4px 0 14px; }
+.legacy-link .text-btn { font-size: .72rem; opacity: .55; }
