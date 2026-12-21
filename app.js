@@ -403,13 +403,13 @@
     $("#mDown").textContent = last ? num(last.down, 1) : "—";
     $("#mPing").textContent = last ? num(last.ping, 0) : "—";
     $("#mUp").textContent = last ? num(last.up, 1) : "—";
-    if (!speedRunning) $("#speedStatus").textContent = last ? "آخر قياس " + fmtDate(last.at) : "اضغط «ابدأ الاختبار»";
+    if (!speedRunning) $("#speedStatus").innerHTML = last ? 'آخر قياس <span dir="ltr">' + fmtDate(last.at) + "</span>" : "اضغط «ابدأ الاختبار»";
 
     const sec = S.sec.state;
     const chip = $("#secChip");
     chip.className = "chip" + (sec === "ok" ? "" : sec === "warn" ? " warn" : sec === "bad" ? " bad" : " muted");
     chip.textContent = sec === "ok" ? "الاتصال مشفّر" : sec === "warn" ? "فيه ملاحظة" : sec === "bad" ? "غير آمن" : "لم يُفحص";
-    $("#secLine").textContent = S.sec.at ? "آخر فحص " + fmtDate(S.sec.at) : "بيتفحص تلقائيًا لما تفتح الصفحة.";
+    $("#secLine").innerHTML = S.sec.at ? 'آخر فحص <span dir="ltr">' + fmtDate(S.sec.at) + "</span>" : "بيتفحص تلقائيًا لما تفتح الصفحة.";
 
     const hist = S.tests.slice(0, 6);
     $("#histHead").hidden = !hist.length;
@@ -417,7 +417,7 @@
       .map(
         (t) =>
           '<div class="row-card"><span class="row-ico">' + ICONS.speed + "</span>" +
-          '<div class="row-txt"><b>' + num(t.down, 1) + " / " + num(t.up, 1) + " Mbps</b><span class=\"ar\">بينغ " + num(t.ping, 0) + " ms · " + fmtDate(t.at) + "</span></div></div>"
+          '<div class="row-txt"><b dir="ltr">' + num(t.down, 1) + " / " + num(t.up, 1) + ' Mbps</b><span class="ar">بينغ <span dir="ltr">' + num(t.ping, 0) + ' ms</span> · <span dir="ltr">' + fmtDate(t.at) + "</span></span></div></div>"
       )
       .join("");
     paintIcons($("#v-speed"));
@@ -514,7 +514,7 @@
       S.tests.unshift(rec);
       S.tests = S.tests.slice(0, 20);
       save();
-      $("#speedStatus").textContent = "خلص في " + new Date(rec.at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+      $("#speedStatus").innerHTML = 'خلص في <span dir="ltr">' + new Date(rec.at).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" }) + "</span>";
       renderSpeed();
       renderHome();
     } catch (e) {
@@ -615,7 +615,7 @@
     const st = S.sec.state;
     $("#secHeroIco").innerHTML = ICONS[st === "bad" ? "alert" : "shield"];
     $("#secHeroTitle").textContent = st === "bad" ? "فيه حاجة محتاجة تظبيط" : st === "warn" ? "الاتصال مشفّر مع ملاحظة" : st === "ok" ? "الاتصال مشفّر" : "فحص أمان الشبكة";
-    $("#secHeroSub").textContent = S.sec.at ? "آخر فحص " + fmtDate(S.sec.at) : "بيتفحص اللي المتصفح يقدر يشوفه فعلاً.";
+    $("#secHeroSub").innerHTML = S.sec.at ? 'آخر فحص <span dir="ltr">' + fmtDate(S.sec.at) + "</span>" : "بيتفحص اللي المتصفح يقدر يشوفه فعلاً.";
 
     if (!res) {
       $("#secChecks").innerHTML = '<div class="empty"><b>لسه مفيش فحص</b>اضغط «إعادة الفحص».</div>';
