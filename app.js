@@ -227,7 +227,6 @@
     const c = navigator.connection || {};
     let sub = online ? "متصل بالإنترنت" : "مفيش اتصال بالإنترنت";
     if (online && c.effectiveType) sub += " · " + c.effectiveType.toUpperCase();
-    if (online && c.downlink) sub += " · ~" + c.downlink + " Mbps";
     $("#netStateSub").textContent = sub;
 
     $("#netName").textContent = S.network.ssid || "لم تُحدَّد";
@@ -737,7 +736,8 @@
   /* ================= ACCOUNT ================= */
   function renderAccount() {
     $("#profName").textContent = S.profile.name || "مستخدم التطبيق";
-    $("#profAva").textContent = (S.profile.name || "أ").trim().slice(0, 1);
+    $("#profAva").innerHTML = S.profile.name ? esc(S.profile.name.trim().slice(0, 1)) : ICONS.account;
+    $("#profAva").style.fontSize = S.profile.name ? "" : "0";
     const bytes = new Blob([JSON.stringify(S)]).size;
     const boxes = [
       [S.devices.length, "جهاز مسجّل"],
@@ -1269,6 +1269,8 @@
     $("#backBtn").innerHTML = ICONS.back;
     $("#logoBtn").innerHTML = ICONS.router;
     $("#sheetClose").innerHTML = ICONS.x;
+    $("#avatarBtn").innerHTML = S.profile.name ? esc(S.profile.name.trim().slice(0, 1)) : ICONS.account;
+    $("#avatarBtn").style.fontSize = S.profile.name ? "" : "0";
     const start = (location.hash || "#home").slice(1);
     show(TITLES[start] ? start : "home", { replace: true });
     fetchNetInfo().then(() => { if (current === "home") renderHome(); });
